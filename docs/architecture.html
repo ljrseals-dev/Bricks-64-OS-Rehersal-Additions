@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wflow architecture</title>
+<style>
+:root{--bg:#faf9fc;--card:#fff;--text:#1a1a1a;--text2:#5e5e5e;--muted:#9ca3af;--border:rgba(0,0,0,.12);--primary:#9333ea;--warn:#f59e0b;--warnbg:rgba(245,158,11,.1);--errbg:rgba(239,68,68,.1);--errb:rgba(239,68,68,.3);--ok:#16a34a;--okbg:rgba(34,197,94,.1);--font:'Helvetica Neue',Arial,sans-serif;--mono:Consolas,Menlo,monospace}
+body{background:var(--bg);color:var(--text);font-family:var(--font);margin:0;padding:16px}
+h1{font-size:20px;line-height:1.25;margin:0 0 4px}.sub{color:var(--text2);font-size:13px;margin:0 0 18px}
+.flow{max-width:520px;margin:0 auto}.box{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;min-width:0}
+.box.main{border:2px solid var(--primary)}.box.stop{border-color:var(--errb);background:var(--errbg)}
+.t{font-weight:600;font-size:14px}.d{color:var(--text2);font-size:12px;margin-top:3px;line-height:1.4;overflow-wrap:anywhere}
+.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.arrow{padding:2px 0 2px 22px;min-height:26px;display:flex;align-items:center;border-left:2px solid var(--border);margin-left:22px}
+.arrow.main{border-left-color:var(--primary)}.arrow span{font-size:11px;color:var(--muted);padding-left:8px}.arrow.main span{color:var(--primary)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tag{display:inline-block;font-size:10px;padding:1px 7px;border-radius:17px;margin-left:6px;background:var(--okbg);color:var(--ok)}
+</style></head><body>
+<h1>Nothing reaches the weights unless every gate passes</h1>
+<p class="sub">What is built in wflow, in the order a step runs. The purple path is the write; the other boxes can stop it.</p>
+<div class="flow">
+<div class="box"><div class="t">Weight compiler <span class="tag">built</span></div><div class="d">Picks k weights and nudges them; step size self-tunes from accept/reject.</div><div class="code">SparseCompiler</div></div>
+<div class="arrow main"><span>sparse delta (bit-exact float32 edits)</span></div>
+<div class="box"><div class="t">Critic <span class="tag">built</span></div><div class="d">Passes only if loss improves and the edit stays sparse. Can call out to the reimagined-spoon gate.</div><div class="code">ObjectiveCritic, CallableCritic</div></div>
+<div class="arrow main"><span>verdict: pass</span></div>
+<div class="box"><div class="t">Governance <span class="tag">built</span></div><div class="d">Rejects edits above the weight budget. Above the risk level, needs a named approver.</div><div class="code">Governance: budget, four-eyes</div></div>
+<div class="arrow main"><span>approved record (approver name inside)</span></div>
+<div class="box"><div class="t">Pre-write anchoring, fail closed <span class="tag">built</span></div><div class="d">Every witness must timestamp the record digest. One failure and nothing is written.</div><div class="code">Anchor.pre_write, TsaWitness, LondonFogTsaWitness</div></div>
+<div class="arrow main"><span>receipts from at least two witnesses</span></div>
+<div class="box main"><div class="t">Write <span class="tag">built</span></div><div class="d">Encode (Base64), seal (RSA-OAEP over AES-256-GCM), then atomic write. Either one file, or one sparse-delta file plus the manifest.</div>
+<div class="row" style="margin-top:8px"><div class="box" style="padding:8px 10px"><div class="t" style="font-size:12px">Single file</div><div class="d">Full weights document (default)</div></div><div class="box" style="padding:8px 10px"><div class="t" style="font-size:12px">Delta store</div><div class="d">manifest + base + one delta per step (opt-in)</div></div></div></div>
+<div class="arrow main"><span>file sha256, or manifest digest</span></div>
+<div class="box"><div class="t">Post-write log <span class="tag">built</span></div><div class="d">Appends a committed entry to Rekor v2 and checks it. Never claims inclusion it has not verified.</div><div class="code">Anchor.post_write, RekorV2Log</div></div>
+<div class="row" style="margin-top:10px"><div class="box stop"><div class="t" style="font-size:13px">Rollback mode (default)</div><div class="d">Old bytes restored, step rejected.</div></div><div class="box stop"><div class="t" style="font-size:13px">Freeze mode</div><div class="d">Write stays; later steps refused until a signed unfreeze.</div></div></div>
+<div class="box" style="margin-top:14px"><div class="t">Reject path</div><div class="d">Any failing gate discards the delta and logs the reason: <span class="code">critic:</span> <span class="code">governance:</span> <span class="code">anchor:</span> <span class="code">frozen:</span></div></div>
+<div class="arrow"><span>after commit: read the weights back, then propose the next rewrite</span></div>
+</div>
+<p class="sub" style="max-width:520px;margin:18px auto 0">Untested against live services: LondonFogTsaWitness and RekorV2Log have only run against fakes.</p>
+</body></html>

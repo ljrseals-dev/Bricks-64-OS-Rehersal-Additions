@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+*.tmp
+freeze.json
+freeze.json.used
